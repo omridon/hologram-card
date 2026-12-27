@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#030807">
+<meta name="robots" content="noindex, nofollow">
+<title>Hologram card</title>
+<!-- Hologram card v1.0 - 2026-12-27 - made from the kit: edit the CARD block below -->
+<style>
+  :root { --mint: 150, 255, 225; --yellow: #ffd23f; --ink: #030807; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #eafff8; }
+  #cam { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .src { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+  svg { display: block; flex: none; }
+
+  header { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; pointer-events: none; }
+  #h-tag { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: var(--yellow); }
+  header h1 { margin: 4px 0 0; font-size: clamp(24px, 8vw, 34px); letter-spacing: .05em; text-transform: uppercase; font-weight: 800;
+    color: #dffff4; text-shadow: 0 0 10px rgba(var(--mint), .9), 0 0 26px rgba(var(--mint), .55); }
+  #h-title { margin: 3px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+  #standin { display: none; margin: 6px 0 0; font-size: 10px; letter-spacing: .1em; opacity: .55; }
+  body.ar header { top: calc(max(14px, env(safe-area-inset-top)) + 44px); }
+  body.ar #h-tag, body.ar #h-title, body.ar #standin { display: none !important; }
+
+  .pill { font: inherit; font-size: 15px; font-weight: 700; border-radius: 999px; min-height: 48px; padding: 10px 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+  .dark { color: #fff; background: rgba(6, 18, 16, .82); border: 1.5px solid rgba(var(--mint), .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .dark.on { border-color: var(--yellow); box-shadow: 0 0 14px rgba(255, 210, 63, .55); }
+  .save { color: #1a1400; background: var(--yellow); border: 1.5px solid var(--yellow); box-shadow: 0 0 16px rgba(255, 210, 63, .45); }
+  .link { color: #fff; background: #0a66c2; border: 1.5px solid #4a9bea; }
+  .pill.glow { animation: glow .7s ease-in-out infinite alternate; }
+  @keyframes glow { from { box-shadow: 0 0 8px var(--yellow); transform: scale(1); }
+                    to   { box-shadow: 0 0 34px 8px var(--yellow); transform: scale(1.05); } }
+
+  .side { position: fixed; left: 0; top: 0; width: 64px; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 5px; will-change: transform, opacity; }
+  .side svg { box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: 50%; background: #0b1413;
+    border: 1.5px solid rgba(var(--mint), .8); box-shadow: 0 0 12px rgba(var(--mint), .5); }
+  .side span { font-size: 11px; line-height: 1.2; font-weight: 700; text-shadow: 0 0 6px #000, 0 0 6px #000; }
+  #hear { position: fixed; left: 0; top: 0; min-height: 52px; padding: 10px 24px; font-size: 16px; color: #eafff8;
+    background: rgba(4, 14, 12, .55); border: 2px solid rgba(var(--mint), .9); box-shadow: 0 0 18px rgba(var(--mint), .45); will-change: transform; }
+  #hear.on { background: rgba(var(--mint), .25); }
+
+  #panel, #arpanel { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(max(14px, env(safe-area-inset-bottom)) + var(--hostbar, 0px));
+    display: flex; flex-direction: column; gap: 10px; max-width: 480px; margin: 0 auto; }
+  #arpanel { display: none; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1; } .row > .save { flex: 0 0 auto; } .two > *, .two > .save { flex: 1 1 0; min-width: 0; }
+  .qgrid { display: none; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .q { min-height: 44px; font-size: 14px; padding: 8px 10px; }
+  #arhint { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: none;
+    padding: 8px 16px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .14em; white-space: nowrap;
+    color: #fff; background: rgba(6, 18, 16, .8); border: 1px solid rgba(var(--mint), .4); pointer-events: none; }
+  #sizewrap { position: fixed; right: 4px; top: 50%; width: 44px; height: 230px; margin-top: -130px; display: none; }
+  #sizewrap span { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
+  #size { position: absolute; left: 50%; top: 50%; width: 220px; height: 36px; margin: -18px 0 0 -110px; transform: rotate(-90deg); accent-color: rgb(var(--mint)); }
+  #caption { position: fixed; left: 16px; right: 16px; bottom: 150px; text-align: center; font-size: 13px; opacity: 0; transition: opacity .3s;
+    pointer-events: none; text-shadow: 0 0 10px #000; }
+  #caption.show { opacity: .95; }
+  @media (max-width: 374px) { .row > .pill { font-size: 14px; padding: 10px 13px; } #arpanel .row > .pill { font-size: 13px; padding: 10px 9px; gap: 5px; } #lock svg { display: none; } }
+  #story { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: #fff; background: #02060f;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
+  #story[open] { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #story::backdrop { background: #02060f; }
+  #storyvid { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  #storymsg { margin: 0; font-size: 13px; text-align: center; } #storymsg:empty { display: none; }
+  #story .row { width: 100%; max-width: 480px; }
+  /* phone turned sideways: one row of buttons and a small header, so the hologram keeps its size */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #h-tag, #h-title { display: none !important; }
+    header { top: max(6px, env(safe-area-inset-top)); } header h1 { margin: 0; font-size: 22px; }
+    #panel { flex-direction: row; max-width: none; gap: 8px; padding-top: 6px; }
+    #panel .row { flex: 1 1 auto; gap: 8px; } #panel .two > * { flex: 1 1 auto; white-space: nowrap; }
+    #panel .pill { min-height: 44px; font-size: 13px; padding: 8px 6px; gap: 6px; }
+    #hear { min-height: 44px; padding: 8px 18px; font-size: 14px; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) and (max-width: 620px) { #panel .pill svg { display: none; } #panel .pill { font-size: 12px; } }
+  /* short upright phones: three rows of buttons, packed tighter so the hologram keeps its room */
+  @media (orientation: portrait) and (max-height: 700px) {
+    #panel { gap: 6px; padding-top: 6px; } #panel .pill { min-height: 44px; } #panel .q { min-height: 40px; font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pill.glow { animation: none; box-shadow: 0 0 26px 6px var(--yellow); } }
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted></video>
+<canvas id="stage"></canvas>
+<video id="idle" class="src" playsinline muted loop preload="auto"></video>
+<video id="talk" class="src" playsinline muted preload="metadata"></video>
+<video id="more" class="src" playsinline muted loop preload="none"></video>
+
+<header>
+  <p id="h-tag"></p>
+  <h1 id="h-name"></h1>
+  <p id="h-title"></p>
+  <p id="standin">STAND-IN FIGURE - YOUR VIDEO GOES HERE</p>
+</header>
+
+<button id="anywhere" class="side" aria-label="Put me on your desk"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Put me on<br>your desk</span></button>
+<button id="hear" class="pill"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Tap to hear me</button>
+<div id="caption"></div>
+<div id="arhint"></div>
+<div id="sizewrap"><span>SIZE</span><input id="size" type="range" min="20" max="95" value="50" aria-label="Hologram size"></div>
+
+<div id="panel">
+  <div class="row two">
+    <a class="pill save">Save contact</a>
+  </div>
+  <div class="row two">
+    <a class="pill link q linkedin" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M6.9 8.8H3.6V20h3.3zM5.25 3.5a1.95 1.95 0 1 0 0 3.9 1.95 1.95 0 0 0 0-3.9zM20.4 13.6c0-3.3-1.75-5.05-4.2-5.05-1.75 0-2.6.95-3.05 1.65V8.8H9.9V20h3.3v-6c0-1.6.75-2.5 2-2.5 1.2 0 1.9.85 1.9 2.5v6h3.3z"/></svg>LinkedIn</a>
+    <a class="pill dark q site" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>My website</a>
+  </div>
+  <div class="row two">
+    <a class="pill dark q cv"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>See my CV</a>
+    <button class="pill dark q storybtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 4v16l13-8z"/></svg><span></span></button>
+  </div>
+</div>
+
+<div id="arpanel">
+  <div id="questions" class="qgrid"><a class="pill dark q cv"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>See my CV</a><button class="pill dark q storybtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 4v16l13-8z"/></svg><span></span></button><a class="pill link q linkedin" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M6.9 8.8H3.6V20h3.3zM5.25 3.5a1.95 1.95 0 1 0 0 3.9 1.95 1.95 0 0 0 0-3.9zM20.4 13.6c0-3.3-1.75-5.05-4.2-5.05-1.75 0-2.6.95-3.05 1.65V8.8H9.9V20h3.3v-6c0-1.6.75-2.5 2-2.5 1.2 0 1.9.85 1.9 2.5v6h3.3z"/></svg>LinkedIn</a><a class="pill dark q site" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>My website</a></div>
+  <div class="row">
+    <a class="pill save">Save contact</a>
+    <button id="lock" class="pill dark"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="locktxt">Lock me here</span></button>
+    <button id="exit" class="pill dark" style="flex:0 0 auto">Exit</button>
+  </div>
+</div>
+
+<dialog id="story" aria-label="Video about me">
+  <video id="storyvid" controls playsinline preload="none"></video>
+  <p id="storymsg" role="status"></p>
+  <div class="row">
+    <button id="storyclose" class="pill dark">Close</button>
+    <a id="storysave" class="pill dark">Download video</a>
+  </div>
+</dialog>
+
+<script>
+/* ---------- 1. Everything you edit lives here ---------- */
+const CARD = {
+  name: 'Your Name',
+  title: 'Your Job Title',
+  tag: 'Open to new roles',               // small yellow line above the name; '' hides it
+  color: [150, 255, 225],                 // hologram tint (pale mint)
+  idle: 'media/idle.mp4',                 // looping video, mouth closed, ends in the start pose
+  talk: 'media/talk.mp4',                 // talking video; its own sound is never played
+  voice: 'media/greeting.m4a',            // your real voice recording, played over the talking video
+  // Buttons that light up while the voice names them: [button, from, to], in seconds of the recording.
+  // Buttons: save, story, cv, linkedin, website
+  lightUp: [['save', 5.2, 7.2]],
+  vcard: 'contact.vcf',
+  linkedin: 'https://www.linkedin.com/in/your-profile/',
+  website: '',                            // opened by "My website"; '' hides the button
+  cv: 'media/cv.pdf',                     // opened by "See my CV"
+  talkMore: '',                           // optional second talking clip, repeated when the voice is longer than the talk clip
+  story: { label: 'Watch my video', video: '', file: 'my-story.mp4' },   // video: '' hides the button
+  keyThreshold: 60,                       // how different a pixel must be from the wall to count as "you"
+};
+/* ---------- 2. Setup ---------- */
+const $ = id => document.getElementById(id), head = document.querySelector('header');
+const stage = $('stage'), ctx = stage.getContext('2d');
+const idle = $('idle'), talk = $('talk'), more = $('more'), cam = $('cam');
+const GW = 144, GH = 256;                                  // sampling grid: fine enough to keep a face
+const mk = (w, h, opt) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', opt)]; };
+const [samp, sctx] = mk(GW, GH, { willReadFrequently: true });
+const [fig, figx] = mk(GW, GH), out = figx.createImageData(GW, GH);
+const [halo, halox] = mk(GW >> 2, GH >> 2), [sharp, sharpx] = mk(2, 2), [bg, bgx] = mk(2, 2);
+const C = CARD.color.join(','), [CR, CG, CB] = CARD.color;
+document.documentElement.style.setProperty('--mint', C.replace(/,/g, ', '));
+$('h-name').textContent = CARD.name; $('h-title').textContent = CARD.title;
+$('h-tag').textContent = CARD.tag; if (!CARD.tag) $('h-tag').style.display = 'none';
+const saves = [...document.querySelectorAll('.save')]; saves.forEach(a => a.href = CARD.vcard);
+idle.src = CARD.idle; talk.src = CARD.talk;
+idle.play().catch(() => {});
+// Some phones block video until the first touch (battery saver). Start the hologram then.
+addEventListener('pointerdown', () => { if (!S.talking && idle.paused) idle.play().catch(() => {}); });
+
+const S = { W: 0, H: 0, dpr: 1, fx: .5, fy: .64, size: .5, ar: false, locked: false, clip: idle,
+            talking: false, talkStart: 0, born: performance.now(), drag: null };
+const home = { fx: .5, fy: .64, size: .5 };
+const ready = v => v.readyState >= 2 && v.videoWidth > 0 && !v.error;
+const rnd = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+function resize() {
+  const dpr = S.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  S.W = innerWidth; S.H = innerHeight;
+  stage.width = Math.round(S.W * dpr); stage.height = Math.round(S.H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // background: a dark room with soft out-of-focus lights
+  const w = bg.width = Math.max(2, S.W >> 1), h = bg.height = Math.max(2, S.H >> 1);
+  const g = bgx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#040a09'); g.addColorStop(.55, '#0a1513'); g.addColorStop(1, '#020504');
+  bgx.fillStyle = g; bgx.fillRect(0, 0, w, h);
+  const tones = ['255,190,120', '120,200,190', '255,150,90', '90,150,170'];
+  for (let k = 0; k < 14; k++) {
+    const x = rnd(k + 1) * w, y = h * (.28 + rnd(k + 20) * .34), r = w * (.07 + rnd(k + 40) * .13);
+    const b = bgx.createRadialGradient(x, y, 0, x, y, r);
+    b.addColorStop(0, `rgba(${tones[k % 4]},${.05 + rnd(k + 60) * .09})`); b.addColorStop(1, 'rgba(0,0,0,0)');
+    bgx.fillStyle = b; bgx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+}
+addEventListener('resize', () => { resize(); layout(); }); resize();
+
+// Stand the figure between the header and the button panel, whatever the phone height.
+function layout() {
+  if (S.ar) return;
+  const top = $('panel').getBoundingClientRect().top, head = document.querySelector('header').getBoundingClientRect().bottom;
+  home.fy = (top - 40) / S.H;
+  home.size = Math.max(.25, Math.min(.62, (top - 40 - head - 8) / S.H));
+  S.fx = home.fx; S.fy = home.fy; S.size = home.size;
+  $('caption').style.bottom = (S.H - top + 8) + 'px';
+}
+
+/* ---------- 3. Stand-in figure (used until real videos are in media/) ---------- */
+function standIn(t) {
+  const talkT = S.talking ? (performance.now() - S.talkStart) / 1000 : -1;
+  sctx.save(); sctx.scale(GW / 96, GH / 170);
+  const sway = Math.sin(t * .8) * 1.5, cx = 48 + sway;
+  sctx.fillStyle = '#cfd3d6'; sctx.fillRect(0, 0, 96, 170);
+  sctx.lineCap = 'round'; sctx.lineJoin = 'round';
+  sctx.strokeStyle = '#27303d'; sctx.lineWidth = 9;                       // legs
+  sctx.beginPath(); sctx.moveTo(cx - 6, 88); sctx.lineTo(cx - 8, 160);
+  sctx.moveTo(cx + 6, 88); sctx.lineTo(cx + 8, 160); sctx.stroke();
+  sctx.fillStyle = '#e8e8e8'; sctx.fillRect(cx - 14, 158, 11, 6); sctx.fillRect(cx + 3, 158, 11, 6);
+  sctx.fillStyle = '#1c2533';                                             // jacket, with a light shirt inside
+  sctx.beginPath(); sctx.roundRect(cx - 15, 32, 30, 60, 8); sctx.fill();
+  sctx.fillStyle = '#e9e4da'; sctx.fillRect(cx - 5, 33, 10, 56);
+  sctx.strokeStyle = '#1c2533'; sctx.lineWidth = 7;                       // left arm, resting
+  sctx.beginPath(); sctx.moveTo(cx - 15, 38); sctx.lineTo(cx - 21, 62); sctx.lineTo(cx - 19, 86); sctx.stroke();
+  const waving = S.talking ? talkT < 1.6 : (t % 9) < 2;                   // right arm: wave, point, or rest
+  const pointing = S.talking && talkT >= 2 && talkT < 4;
+  sctx.beginPath(); sctx.moveTo(cx + 15, 38);
+  let hx, hy;
+  if (waving) { const a = Math.sin(t * 9) * 5; sctx.lineTo(cx + 26, 30); hx = cx + 28 + a; hy = 10; }
+  else if (pointing) { sctx.lineTo(cx + 22, 60); hx = cx + 30; hy = 92; }
+  else { sctx.lineTo(cx + 21, 62); hx = cx + 19; hy = 86; }
+  sctx.lineTo(hx, hy); sctx.stroke();
+  sctx.fillStyle = '#d9a587';                                             // hand, neck, head
+  sctx.beginPath(); sctx.arc(hx, hy, 4, 0, 7); sctx.fill();
+  sctx.fillRect(cx - 4, 24, 8, 9);
+  sctx.beginPath(); sctx.arc(cx, 16, 10, 0, 7); sctx.fill();
+  sctx.fillStyle = '#2b2118'; sctx.beginPath(); sctx.arc(cx, 12, 10.5, Math.PI, 0); sctx.fill();
+  sctx.restore();
+}
+
+/* ---------- 4. Hologram renderer ---------- */
+const dust = Array.from({ length: 70 }, () => ({ u: Math.random() * 2 - 1, h: Math.random(), v: .02 + Math.random() * .06, r: .7 + Math.random() * 1.3 }));
+let last = performance.now(), usingStandIn = false, dotPitch = 0, dotPat = null;
+
+// Soft joins: when a clip repeats or another clip takes over, blend from the last frame shown for a third of a second.
+const JOIN = 350, prevD = new Uint8ClampedArray(GW * GH * 4), heldD = new Uint8ClampedArray(GW * GH * 4);
+let prevClip = null, prevTime = 0, joinAt = -1e9, hadReal = false, lastBx0 = 1, lastBx1 = GW - 2;
+function softJoin(d, v) {
+  const now = performance.now();
+  if (prevClip && (prevClip !== v || v.currentTime < prevTime - .5)) { heldD.set(prevD); joinAt = now; }
+  const k = (now - joinAt) / JOIN;
+  if (k < 1) for (let i = 0; i < d.length; i++) d[i] = heldD[i] + (d[i] - heldD[i]) * k;
+  prevD.set(d); prevClip = v; prevTime = v.currentTime;
+}
+
+function sample(t) {
+  const v = S.clip;
+  let bx0 = 1, bx1 = GW - 2, real = false;
+  if (ready(v)) {
+    const s = GH / v.videoHeight, w = v.videoWidth * s, x = (GW - w) / 2;
+    sctx.fillStyle = '#000'; sctx.fillRect(0, 0, GW, GH);
+    sctx.drawImage(v, x, 0, w, GH);
+    bx0 = Math.max(1, Math.ceil(x) + 1); bx1 = Math.min(GW - 2, Math.floor(x + w) - 2); real = true;
+  } else if (hadReal && !v.error) { keyOut(prevD, lastBx0, lastBx1); return prevD; }   // between frames (seeking, still loading): hold the last picture
+  else standIn(t);
+  let d;
+  try { d = sctx.getImageData(0, 0, GW, GH).data; }
+  catch (e) { standIn(t); d = sctx.getImageData(0, 0, GW, GH).data; real = false; bx0 = 1; bx1 = GW - 2; }
+  if (real === usingStandIn) { usingStandIn = !real; $('standin').style.display = real ? 'none' : 'block'; layout(); }
+  if (real) { softJoin(d, v); hadReal = true; lastBx0 = bx0; lastBx1 = bx1; } else prevClip = null;
+  keyOut(d, bx0, bx1);
+  return d;
+}
+
+/* Wall removal. The wall colour is read at the left and right edge of every row and blended across
+   the row, so an unevenly lit wall still drops out. A wall-coloured cell counts as background only
+   when it connects to the frame edge, so a white shirt inside a dark jacket stays part of the figure. */
+const NCELL = GW * GH, isWall = new Uint8Array(NCELL), isBg = new Uint8Array(NCELL), todo = new Int32Array(NCELL);
+function keyOut(d, bx0, bx1) {
+  const TH = CARD.keyThreshold * CARD.keyThreshold, x0 = bx0 + 1, x1 = bx1 - 1, span = (x1 - x0) || 1;
+  isBg.fill(1);
+  for (let y = 1; y < GH - 1; y++) {
+    let lr = 0, lg = 0, lb = 0, rr = 0, rg = 0, rb = 0, n = 0;
+    for (let yy = Math.max(1, y - 3); yy <= Math.min(GH - 2, y + 3); yy++) for (let k = 0; k < 3; k++) {
+      const a = (yy * GW + x0 + k) * 4, b = (yy * GW + x1 - k) * 4;
+      lr += d[a]; lg += d[a + 1]; lb += d[a + 2]; rr += d[b]; rg += d[b + 1]; rb += d[b + 2]; n++;
+    }
+    lr /= n; lg /= n; lb /= n; rr /= n; rg /= n; rb /= n;
+    for (let x = x0 + 1; x < x1; x++) {
+      const f = (x - x0) / span, i = (y * GW + x) * 4, c = y * GW + x;
+      const dr = d[i] - (lr + (rr - lr) * f), dg = d[i + 1] - (lg + (rg - lg) * f), db = d[i + 2] - (lb + (rb - lb) * f);
+      // tint: how far the cell is from plain grey. Skin is warm and the wall is not, so bright fingers survive.
+      const tint = Math.max(dr, dg, db) - Math.min(dr, dg, db);
+      isWall[c] = tint < 20 && dr * dr + dg * dg + db * db < TH ? 1 : 0; isBg[c] = 0;
+      if (y > GH * .86 && tint < 14 && dr < 0 && dr > -115) isWall[c] = 1;     // shoe shadows on the floor
+    }
+  }
+  let top = 0;                                                             // flood in from the frame edge
+  const seed = c => { if (isWall[c] && !isBg[c]) { isBg[c] = 1; todo[top++] = c; } };
+  for (let x = x0 + 1; x < x1; x++) { seed(GW + x); seed((GH - 2) * GW + x); }
+  for (let y = 1; y < GH - 1; y++) { seed(y * GW + x0 + 1); seed(y * GW + x1 - 1); }
+  while (top) {
+    const c = todo[--top], x = c % GW, y = (c - x) / GW;
+    if (x > x0 + 1) seed(c - 1); if (x < x1 - 1) seed(c + 1);
+    if (y > 1) seed(c - GW); if (y < GH - 2) seed(c + GW);
+  }
+}
+
+// Turn the keyed frame into the hologram picture: brightness of the video sets how solid each point is,
+// so light clothes glow and dark clothes go see-through, and the outline is drawn bright.
+function paint(d, t) {
+  const o = out.data, sweep = ((t * .3) % 1) * (GH + 40) - 20;
+  for (let y = 1; y < GH - 1; y++) {
+    const band = Math.abs(y - sweep) < 4 ? 1.6 : 1;
+    for (let x = 1; x < GW - 1; x++) {
+      const c = y * GW + x, i = c * 4;
+      if (isBg[c]) { o[i + 3] = 0; continue; }
+      if (isBg[c - 1] || isBg[c + 1] || isBg[c - GW] || isBg[c + GW]) { o[i] = 225; o[i + 1] = 255; o[i + 2] = 246; o[i + 3] = 255; continue; }
+      let lum = (.299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]) / 255;
+      const skin = Math.min(1, Math.max(0, (d[i] - d[i + 2] - 15) / 30));      // warm colours are face and hands: more light, more contrast
+      lum += skin * (Math.min(1, Math.max(0, (lum - .2) * 1.9)) - lum);
+      const k = lum * .75;
+      o[i] = CR + (255 - CR) * k; o[i + 1] = CG + (255 - CG) * k; o[i + 2] = CB + (255 - CB) * k;
+      o[i + 3] = Math.min(255, (.08 + .92 * Math.pow(lum, 1.3)) * band * 255);
+    }
+  }
+  figx.putImageData(out, 0, 0);
+}
+
+function dots(pitch) {                                                     // dot grid with a dimmer line every third row
+  if (pitch === dotPitch) return; dotPitch = pitch;
+  const [c, x] = mk(pitch, pitch * 3), s = Math.max(1, pitch - 1);
+  x.fillStyle = 'rgba(0,0,0,.16)'; x.fillRect(0, 0, pitch, pitch * 3);
+  x.fillStyle = '#000'; x.fillRect(0, 0, s, s); x.fillRect(0, pitch, s, s);
+  x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(0, pitch * 2, s, s);
+  dotPat = sharpx.createPattern(c, 'repeat');
+}
+
+let ori = null, lockRef = null;                                            // phone direction, for "Lock me here"
+addEventListener('deviceorientation', e => { if (e.alpha != null && e.beta != null) ori = { a: e.alpha, b: e.beta }; });
+
+function frame(now) {
+  keepInSync(now);
+  requestAnimationFrame(frame);
+  if ($('story').open) return;                                             // save battery while the story video covers the page
+  const t = now / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (S.ar && S.locked && ori) {                                           // keep the hologram on its spot while the phone turns
+    if (!lockRef) { lockRef = { a: ori.a, b: ori.b, fx: S.fx, fy: S.fy }; $('arhint').textContent = 'LOCKED \u00b7 LOOK AROUND'; }
+    const da = ((ori.a - lockRef.a + 540) % 360) - 180;
+    S.fx = lockRef.fx + da / 50; S.fy = lockRef.fy + (ori.b - lockRef.b) / 70;
+  }
+  const { W, H } = S, figH = S.size * H, fx = S.fx * W, fy = S.fy * H, rw = Math.min(figH * .36, W * .47), ry = rw * .27;
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  if (S.ar) ctx.clearRect(0, 0, W, H); else ctx.drawImage(bg, 0, 0, W, H);
+
+  // beam: wide at the top, narrowing down to the platform
+  const bt = fy - figH * 1.22, beam = ctx.createLinearGradient(0, bt, 0, fy);
+  beam.addColorStop(0, `rgba(${C},0)`); beam.addColorStop(.35, `rgba(${C},.10)`); beam.addColorStop(1, `rgba(${C},.20)`);
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = beam; ctx.beginPath();
+  ctx.moveTo(fx - rw * .62, fy); ctx.lineTo(fx + rw * .62, fy); ctx.lineTo(fx + rw * 1.5, bt); ctx.lineTo(fx - rw * 1.5, bt); ctx.fill();
+
+  // platform: a dark disc of thin rings with a bright centre
+  ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(0,4,3,.78)';
+  ctx.beginPath(); ctx.ellipse(fx, fy, rw, ry, 0, 0, 7); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  const pulse = .8 + .2 * Math.sin(t * 2.2);
+  for (let k = 0; k < 9; k++) {
+    const f = 1 - k * .1;
+    ctx.strokeStyle = `rgba(${C},${(.22 + k * .06) * pulse})`; ctx.lineWidth = k === 0 ? 2 : 1.1;
+    ctx.beginPath(); ctx.ellipse(fx, fy, rw * f, ry * f, 0, 0, 7); ctx.stroke();
+  }
+  const core = ctx.createRadialGradient(fx, fy, 0, fx, fy, rw * .3);
+  core.addColorStop(0, `rgba(235,255,248,${.95 * pulse})`); core.addColorStop(.35, `rgba(${C},.55)`); core.addColorStop(1, `rgba(${C},0)`);
+  ctx.save(); ctx.translate(fx, fy); ctx.scale(1, .27); ctx.translate(-fx, -fy);
+  ctx.fillStyle = core; ctx.beginPath(); ctx.arc(fx, fy, rw * .3, 0, 7); ctx.fill(); ctx.restore();
+
+  // specks floating in the beam
+  ctx.fillStyle = 'rgb(225,255,246)';
+  for (const p of dust) {
+    p.h += p.v * dt; if (p.h > 1) { p.h = 0; p.u = Math.random() * 2 - 1; }
+    ctx.globalAlpha = .6 * Math.sin(p.h * Math.PI);
+    ctx.fillRect(fx + p.u * rw * (.6 + .8 * p.h) + Math.sin(t + p.u * 9) * 3, fy - p.h * figH * 1.15, p.r, p.r);
+  }
+
+  // the figure
+  paint(sample(t), t);
+  const cell = figH / GH, fw = GW * cell, left = fx - fw / 2, top = fy - figH;
+  const form = Math.min(1, Math.max(0, (now - S.born - 250) / 1900));       // 0..1 while the figure forms out of particles
+  const solid = Math.min(1, Math.max(0, (form - .45) / .55));
+  const flick = Math.random() < .03 ? .6 : .9 + Math.random() * .1;
+  if (form < 1) {
+    const e = 1 - Math.pow(1 - form, 3);
+    ctx.globalAlpha = 1 - solid * .9; ctx.fillStyle = 'rgb(225,255,246)';
+    for (let c = 7; c < NCELL; c += 17) {
+      if (isBg[c]) continue;
+      const x = c % GW, y = (c - x) / GW, tx = left + x * cell, ty = top + y * cell;
+      const sx = fx + (rnd(c) * 2 - 1) * rw * 1.3, sy = fy - rnd(c + .5) * figH * 1.2;
+      ctx.fillRect(sx + (tx - sx) * e, sy + (ty - sy) * e, 1.6, 1.6);
+    }
+  }
+  if (solid > 0) {
+    halox.clearRect(0, 0, halo.width, halo.height); halox.drawImage(fig, 0, 0, halo.width, halo.height);
+    ctx.globalAlpha = .3 * solid * flick; ctx.drawImage(halo, left, top, fw, figH);       // soft glow
+    const pw = Math.max(2, Math.round(fw * S.dpr)), ph = Math.max(2, Math.round(figH * S.dpr));
+    if (sharp.width !== pw || sharp.height !== ph) { sharp.width = pw; sharp.height = ph; }
+    dots(Math.max(2, Math.round(cell * S.dpr)));
+    sharpx.globalCompositeOperation = 'copy'; sharpx.drawImage(fig, 0, 0, pw, ph);
+    sharpx.globalCompositeOperation = 'destination-in'; sharpx.fillStyle = dotPat; sharpx.fillRect(0, 0, pw, ph);
+    ctx.globalAlpha = solid * flick; ctx.drawImage(sharp, left, top, fw, figH);            // the dotted figure
+  }
+  ctx.globalAlpha = 1;
+
+  // the "Put me on your desk" button rises out of the platform, then bobs beside the legs
+  if (!S.ar) {
+    const rise = Math.min(1, Math.max(0, (now - S.born - 900) / 1400)), e2 = 1 - Math.pow(1 - rise, 3), sb = $('anywhere');
+    const clear = fx + $('hear').offsetWidth / 2 + 40, x = Math.min(W - 38, Math.max(clear, fx + rw * .82, fx + fw * .34));
+    const y = fy - figH * .36 - (clear > W - 38 ? 45 : 0) + Math.sin(t * 1.6) * 4;   // never touches "Tap to hear me"
+    sb.style.transform = `translate(${fx + (x - fx) * e2 - 32}px,${fy + (y - fy) * e2 - 22}px) scale(${.3 + .7 * e2})`; sb.style.opacity = e2;
+  }
+  if (S.ar) {                                                              // in the camera view the name floats just above the head and follows the hologram
+    head.style.top = Math.max(50, fy - figH * .96 - $('h-name').offsetHeight - 4) + 'px';
+    head.style.transform = `translateX(${fx - W / 2}px)`;
+  }
+  const hb = $('hear'); hb.style.transform = `translate(${fx - hb.offsetWidth / 2}px,${fy - figH * .30}px)`;
+  hb.style.opacity = solid;
+
+  // each button lights up while the voice names it
+  let tt = -1;
+  if (S.talking) {
+    const hasVoice = !voice.error && voice.readyState >= 1 && !voice.paused;
+    tt = hasVoice ? voice.currentTime : (now - S.talkStart) / 1000 + 3;
+    if (!hasVoice && now - S.talkStart > 7000) stopTalk();
+  }
+  for (const name in lit) lit[name].forEach(a => a.classList.toggle('glow', S.talking && CARD.lightUp.some(([b, from, to]) => b === name && tt >= from && tt <= to)));
+}
+
+/* ---------- 5. Links, voice, contact ---------- */
+const links = [...document.querySelectorAll('.linkedin')], stories = [...document.querySelectorAll('.storybtn')];
+const sites = [...document.querySelectorAll('.site')];
+const lit = { save: saves, story: stories, cv: [...document.querySelectorAll('.cv')], linkedin: links, website: sites };
+sites.forEach(a => { if (CARD.website) a.href = CARD.website; else a.style.display = 'none'; });
+links.forEach(a => a.href = CARD.linkedin);
+let cvMissing = false;
+fetch(CARD.cv, { method: 'HEAD' }).then(r => { cvMissing = r.status === 404; }).catch(() => {});
+document.querySelectorAll('.cv').forEach(a => {
+  a.href = CARD.cv; a.target = '_blank'; a.rel = 'noopener';
+  a.onclick = e => {
+    stopTalk();
+    if (cvMissing) { e.preventDefault(); say('The CV has not been added yet.'); setTimeout(() => say(''), 3000); }
+  };
+});
+
+function say(text) { const c = $('caption'); c.textContent = text; c.classList.toggle('show', !!text); }
+function stopTalk() {
+  S.talking = false; S.clip = idle; say(''); $('hear').classList.remove('on');
+  talk.pause(); more.pause(); voice.pause();
+  if (idle.paused) { idle.currentTime = 0; idle.play().catch(() => {}); }
+}
+// One message. The voice is the clock: the silent talking video waits for it, then is nudged to stay on it.
+// If the voice is longer than the talk clip, the second clip repeats until the voice ends.
+const voice = new Audio(CARD.voice); voice.preload = 'metadata';
+let talkOver = false, lastJump = 0;
+$('hear').onclick = () => {
+  if (S.talking) return stopTalk();
+  S.talking = true; talkOver = false; S.talkStart = performance.now(); $('hear').classList.add('on');
+  if (voice.duration > talk.duration + .5 && !more.getAttribute('src')) { more.src = CARD.talkMore; more.preload = 'auto'; more.load(); }
+  talk.playbackRate = 1; talk.currentTime = 0; talk.play().catch(() => {});
+  voice.currentTime = 0; voice.play().catch(() => { if (S.talking) say('The voice recording did not play.'); });
+};
+function keepInSync(now) {
+  if (!S.talking || talkOver) return;
+  if (S.clip !== talk) {                                   // show the talking video only once it has a frame to show
+    if (!ready(talk) || talk.seeking) return;
+    if (voice.currentTime > .5 && Math.abs(talk.currentTime - voice.currentTime) > .3) {   // the video arrived late: line it up first
+      if (voice.currentTime > talk.duration - .5) { talkOver = true; return; }
+      talk.currentTime = voice.currentTime + .12; lastJump = now; return;
+    }
+    S.clip = talk; idle.pause();
+  }
+  const vt = voice.currentTime;
+  if (vt < .03) {                                          // the voice is not out yet: wait on the first frame
+    if (!talk.paused) talk.pause();
+    if (talk.currentTime > .04 && !talk.seeking) talk.currentTime = 0;
+    return;
+  }
+  if (talk.paused && !talk.ended) talk.play().catch(() => {});
+  const ahead = talk.currentTime - vt;                     // seconds the video is ahead of the voice
+  if (Math.abs(ahead) > .3 && now - lastJump > 1000 && vt < talk.duration - .3) { talk.currentTime = vt + .1; talk.playbackRate = 1; lastJump = now; }
+  else talk.playbackRate = Math.abs(ahead) < .015 ? 1 : Math.max(.75, Math.min(1.25, 1 - ahead * 2.5));
+}
+talk.addEventListener('ended', () => {
+  if (!S.talking) return;
+  talkOver = true;
+  const next = voice.ended || !ready(more) ? idle : more;
+  next.currentTime = 0; S.clip = next; next.play().catch(() => {});
+});
+talk.addEventListener('error', () => { if (S.talking) { talkOver = true; S.clip = idle; idle.play().catch(() => {}); } });
+voice.addEventListener('ended', stopTalk);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (S.talking) stopTalk(); } else if (idle.paused && !S.talking) idle.play().catch(() => {});
+});
+
+// Fetch the greeting's voice and video whole, ahead of the tap, so both start at once on a phone.
+const whole = (el, url, type) => fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(buf => {
+  if (S.talking) return;                                   // never swap a file that is playing
+  el.src = URL.createObjectURL(new Blob([buf], { type })); el.load();
+}).catch(() => {});
+let fetched = false;
+const fetchGreeting = () => {
+  if (fetched) return; fetched = true;
+  whole(voice, CARD.voice, 'audio/mp4');
+  whole(talk, CARD.talk, 'video/mp4').then(() => {         // wake the decoder, so the first tap starts at once
+    if (!S.talking) talk.play().then(() => { if (!S.talking) { talk.pause(); talk.currentTime = 0; } }).catch(() => {});
+  });
+};
+idle.addEventListener('playing', fetchGreeting, { once: true }); setTimeout(fetchGreeting, 4000);
+
+// On Android the contact arrives as a small file. Say what to do with it.
+saves.forEach(a => a.addEventListener('click', () => {
+  if (!/Android/i.test(navigator.userAgent)) return;
+  say('Tap "Open" on the download to add me to your contacts.'); setTimeout(() => say(''), 6000);
+}));
+
+// "My story" video: plays with sound on tap. The file is fetched only when the button is tapped.
+const story = $('story'), storyVid = $('storyvid');
+stories.forEach(b => { b.querySelector('span').textContent = CARD.story.label; if (!CARD.story.video) b.style.display = 'none'; });
+$('storysave').href = CARD.story.video; $('storysave').download = CARD.story.file;
+const openStory = () => {
+  stopTalk(); $('storymsg').textContent = '';
+  storyVid.src = CARD.story.video; story.showModal();
+  storyVid.play().catch(() => {});                                         // if the phone blocks it, the play control is on screen
+};
+stories.forEach(b => b.onclick = openStory);
+$('storyclose').onclick = () => story.close();
+story.addEventListener('close', () => { storyVid.pause(); storyVid.removeAttribute('src'); storyVid.load(); });
+storyVid.addEventListener('error', () => { if (story.open && storyVid.getAttribute('src')) $('storymsg').textContent = 'The video did not load. Please close and try again.'; });
+
+/* ---------- 6. "Put me on your desk": the back camera behind the hologram ---------- */
+function arState() {
+  $('locktxt').textContent = S.locked ? 'Move me' : 'Lock me here';
+  $('arhint').textContent = S.locked ? (lockRef ? 'LOCKED \u00b7 LOOK AROUND' : 'LOCKED') : 'DRAG ME ONTO YOUR DESK, THEN LOCK';
+  $('sizewrap').style.display = S.ar && !S.locked ? 'block' : 'none';
+  $('questions').style.display = S.locked ? 'grid' : 'none';
+}
+async function enterAR() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    cam.srcObject = stream; await cam.play();
+  } catch (e) { say('Camera is not available here. It needs a secure (https) page and your permission.'); setTimeout(() => say(''), 4000); return; }
+  S.ar = true; S.locked = false; lockRef = null; cam.style.display = 'block'; document.body.classList.add('ar');
+  $('panel').style.display = 'none'; $('arpanel').style.display = 'flex'; $('arhint').style.display = 'block'; $('hear').style.display = $('anywhere').style.display = 'none';
+  S.fy = .64; S.size = Math.min(S.size, .44); $('size').value = Math.round(S.size * 100); arState();
+}
+function exitAR() {
+  (cam.srcObject?.getTracks() || []).forEach(t => t.stop()); cam.srcObject = null; cam.style.display = 'none';
+  S.ar = false; S.locked = false; lockRef = null; document.body.classList.remove('ar'); head.style.top = head.style.transform = '';
+  $('panel').style.display = 'flex'; $('arpanel').style.display = 'none'; $('arhint').style.display = 'none';
+  $('sizewrap').style.display = 'none'; $('hear').style.display = $('anywhere').style.display = '';
+  layout();
+}
+$('anywhere').onclick = enterAR; $('exit').onclick = exitAR;
+$('size').oninput = e => { S.size = e.target.value / 100; };
+$('lock').onclick = async () => {
+  if (!S.locked && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+    try { await DeviceOrientationEvent.requestPermission(); } catch (e) {}     // iPhone asks once for motion access
+  }
+  S.locked = !S.locked; lockRef = null;
+  if (!S.locked) { S.fx = Math.min(.95, Math.max(.05, S.fx)); S.fy = Math.min(.98, Math.max(.2, S.fy)); }
+  arState();
+};
+stage.addEventListener('pointerdown', e => {
+  if (!S.ar || S.locked) return;
+  S.drag = { dx: S.fx - e.clientX / S.W, dy: S.fy - e.clientY / S.H }; stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', e => {
+  if (!S.drag) return;
+  S.fx = Math.min(.95, Math.max(.05, e.clientX / S.W + S.drag.dx));
+  S.fy = Math.min(.98, Math.max(.2, e.clientY / S.H + S.drag.dy));
+});
+addEventListener('pointerup', () => { S.drag = null; });
+
+// A free host may pin its own badge to the bottom of the page. Keep the buttons above it.
+const hostBar = setInterval(() => {
+  const b = document.getElementById('nl-badge-frame'), h = b ? Math.round(b.getBoundingClientRect().height) : 0;
+  if (h) { document.documentElement.style.setProperty('--hostbar', h + 'px'); layout(); }
+}, 500);
+setTimeout(() => clearInterval(hostBar), 8000);
+
+layout();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

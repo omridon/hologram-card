@@ -1,0 +1,9 @@
+# Your face, voice, CV and contact details stay out of git unless you delete these lines.
+media/*
+!media/README.md
+contact.vcf
+*.vcf
+!contact.example.vcf
+# The upload folder is rebuilt by tools/build_site.py.
+site/
+__pycache__/
