@@ -91,4 +91,4 @@ Your face, voice, CV and contact details are open to anyone who has the link. De
 The idea of a hologram business card comes from a tutorial video by Tristen O'Brien: https://www.youtube.com/watch?v=RG8zh7PFlyc. The code in this folder was written from scratch.
 
 ## License
-No license file is included yet. Add one before you publish this folder, if you want others to reuse the code.
+MIT. You can use, change and share the code. Keep the copyright notice. See [LICENSE](LICENSE).
